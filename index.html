@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartSoft Class Management System</title>
+    
+    <!-- Bootstrap 5 CSS & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 14.5px;
+            background-color: #f0f4f8;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        main { flex: 1; }
+
+        /* Login Screen */
+        #loginPage {
+            min-height: calc(100vh - 105px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            border: none;
+            border-radius: 18px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            background: white;
+        }
+        .login-header {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            color: white;
+            padding: 28px 20px;
+            text-align: center;
+        }
+
+        /* Print Styles */
+        @media screen { #print-receipt { display: none; } }
+        @media print {
+            body * { visibility: hidden; }
+            #print-receipt, #print-receipt * { visibility: visible; }
+            #print-receipt { position: absolute; left: 0; top: 0; width: 100%; }
+            .receipt-container {
+                width: 80mm; margin: 0 auto;
+                font-family: 'Courier New', Courier, monospace; font-size: 13px;
+            }
+        }
+
+        /* Home Cards */
+        .home-card {
+            border: none;
+            border-radius: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            color: white;
+            text-align: center;
+            padding: 25px 15px;
+        }
+        .home-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15) !important;
+        }
+        .home-card i { font-size: 2.5rem; margin-bottom: 10px; display: block; }
+        .bg-grad-reg { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+        .bg-grad-pay { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .bg-grad-att { background: linear-gradient(135deg, #10b981, #059669); }
+        .bg-grad-mrk { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .bg-grad-rep { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+        .bg-grad-set { background: linear-gradient(135deg, #475569, #334155); }
+
+        /* Tabs Styling */
+        .nav-pills-custom {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        .nav-pills-custom::-webkit-scrollbar { display: none; }
+        .nav-pills-custom .nav-link {
+            border-radius: 25px;
+            padding: 8px 16px;
+            font-weight: 600;
+            color: #475569;
+            background: white;
+            border: 1px solid #cbd5e1;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .nav-pills-custom .nav-link.active {
+            background: #1e293b;
+            color: white;
+            border-color: #1e293b;
+            box-shadow: 0 4px 10px rgba(30,41,59,0.25);
+        }
+
+        /* Mobile Bottom Nav */
+        @media (max-width: 768px) {
+            #systemTabs {
+                position: fixed; bottom: 0; left: 0; right: 0;
+                background: #ffffff; z-index: 1000;
+                padding: 8px 4px 12px 4px;
+                box-shadow: 0 -4px 15px rgba(0,0,0,0.1);
+                justify-content: space-around;
+                border-top: 1px solid #e2e8f0;
+            }
+            #systemTabs .nav-link {
+                font-size: 11px; padding: 6px 8px; border-radius: 10px;
+                border: none; text-align: center;
+            }
+            #systemTabs .nav-link i { display: block; font-size: 16px; margin-bottom: 2px; }
+            .system-body { padding-bottom: 85px; }
+        }
+
+        .card { border: none; border-radius: 14px; box-shadow: 0 3px 12px rgba(0,0,0,0.06); }
+        .card-header { border-top-left-radius: 14px !important; border-top-right-radius: 14px !important; font-weight: 600; }
+        .table-responsive { max-height: 420px; overflow-y: auto; }
+        .smart-soft { color: #16a34a; font-weight: 700; }
+        footer { background: white; border-top: 1px solid #e2e8f0; padding: 12px 0; font-size: 13px; color: #64748b; }
+        
+        #syncBadge { cursor: pointer; }
+        #qr-reader { width: 100%; border-radius: 10px; overflow: hidden; border: 2px solid #cbd5e1; }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-dark shadow-sm sticky-top">
+        <div class="container-fluid">
+            <span class="navbar-brand fw-bold d-flex align-items-center gap-2" onclick="goHome()" style="cursor:pointer;">
+                <i class="bi bi-mortarboard-fill text-info"></i> Class Management <span class="badge bg-success fs-6 fw-normal">Pro</span>
+            </span>
+            <div class="d-flex align-items-center gap-2">
+                <span id="syncBadge" class="badge bg-warning text-dark" style="display:none;" onclick="syncAllData()" title="Click to Refresh">
+                    <i class="bi bi-arrow-repeat"></i> Sync
+                </span>
+                <button id="navHomeBtn" class="btn btn-outline-light btn-sm rounded-pill px-3" style="display:none;" onclick="goHome()">
+                    <i class="bi bi-house-door"></i> Home
+                </button>
+                <button id="navLogoutBtn" class="btn btn-danger btn-sm rounded-pill px-3" style="display:none;" onclick="logout()">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <!-- ===================== LOGIN PAGE ===================== -->
+        <div id="loginPage">
+            <div class="login-card">
+                <div class="login-header">
+                    <i class="bi bi-shield-lock-fill text-info" style="font-size: 2.8rem;"></i>
+                    <h4 class="fw-bold mb-1 mt-2">System Login</h4>
+                    <p class="text-white-50 small mb-0">SmartSoft Class Management Pro</p>
+                </div>
+                <div class="p-4">
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Username</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-person-fill"></i></span>
+                                <input type="text" class="form-control" id="loginUsername" placeholder="Enter username" required autofocus>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Password</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-key-fill"></i></span>
+                                <input type="password" class="form-control" id="loginPassword" placeholder="Enter password" required>
+                                <button class="btn btn-outline-secondary" type="button" onclick="togglePass()">
+                                    <i class="bi bi-eye" id="togglePassIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="loginError" class="alert alert-danger py-2 small text-center" style="display:none;">
+                            Username හෝ Password වැරදියි!
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100 fw-bold py-2 mt-1">
+                            <i class="bi bi-box-arrow-in-right"></i> Login
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== HOME PAGE ===================== -->
+        <div id="homePage" class="container py-5" style="display: none;">
+            <div class="text-center mb-4">
+                <h2 class="fw-bold text-dark">Welcome Back!</h2>
+                <p class="text-muted">Manage Institutes, Students, Payments, Attendance & Marks with Google Sheets</p>
+            </div>
+
+            <div class="row g-3 justify-content-center" style="max-width: 900px; margin: 0 auto;">
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-reg shadow" onclick="openSystem('registration')">
+                        <i class="bi bi-person-plus-fill"></i>
+                        <h6 class="fw-bold mb-0">Registration</h6>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-pay shadow" onclick="openSystem('payment')">
+                        <i class="bi bi-cash-coin"></i>
+                        <h6 class="fw-bold mb-0">Payments</h6>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-att shadow" onclick="openSystem('attendance')">
+                        <i class="bi bi-qr-code-scan"></i>
+                        <h6 class="fw-bold mb-0">Attendance</h6>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-mrk shadow" onclick="openSystem('marks')">
+                        <i class="bi bi-award-fill"></i>
+                        <h6 class="fw-bold mb-0">Marks / Exams</h6>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-rep shadow" onclick="openSystem('reports')">
+                        <i class="bi bi-bar-chart-line-fill"></i>
+                        <h6 class="fw-bold mb-0">Student Reports</h6>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <div class="home-card bg-grad-set shadow" onclick="openSystem('settings')">
+                        <i class="bi bi-gear-fill"></i>
+                        <h6 class="fw-bold mb-0">Institutes & Settings</h6>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== MAIN SYSTEM ===================== -->
+        <div class="container-fluid mt-3 mb-4 system-body" id="mainSystem" style="display: none;">
+            
+            <!-- Tabs -->
+            <ul class="nav nav-pills-custom mb-4" id="systemTabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" id="registration-tab" data-bs-toggle="tab" data-bs-target="#registration" type="button"><i class="bi bi-person-plus"></i> Register</button></li>
+                <li class="nav-item"><button class="nav-link" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment" type="button"><i class="bi bi-cash-coin"></i> Pay</button></li>
+                <li class="nav-item"><button class="nav-link" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance" type="button"><i class="bi bi-check2-circle"></i> Attend</button></li>
+                <li class="nav-item"><button class="nav-link" id="marks-tab" data-bs-toggle="tab" data-bs-target="#marks" type="button"><i class="bi bi-award"></i> Marks</button></li>
+                <li class="nav-item"><button class="nav-link" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports" type="button"><i class="bi bi-bar-chart"></i> Reports</button></li>
+                <li class="nav-item"><button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button"><i class="bi bi-gear"></i> Setup</button></li>
+            </ul>
+
+            <div class="tab-content">
+                
+                <!-- 1. REGISTRATION TAB -->
+                <div class="tab-pane fade show active" id="registration">
+                    <div class="row g-3">
+                        <div class="col-lg-4">
+                            <div class="card">
+                                <div class="card-header bg-info text-white text-center">New Student Registration</div>
+                                <div class="card-body">
+                                    <form id="registrationForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Institute / Group</label>
+                                            <select class="form-select institute-dropdown" id="regInstitute" required></select>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Grade</label>
+                                            <select class="form-select" id="regGrade" required>
+                                                <option value="" disabled selected>Select Grade...</option>
+                                                <option value="Grade 6">Grade 6</option>
+                                                <option value="Grade 7">Grade 7</option>
+                                                <option value="Grade 8">Grade 8</option>
+                                                <option value="Grade 9">Grade 9</option>
+                                                <option value="Grade 10">Grade 10</option>
+                                                <option value="Grade 11">Grade 11 (O/L)</option>
+                                                <option value="Grade 12">Grade 12 (A/L)</option>
+                                                <option value="Grade 13">Grade 13 (A/L)</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student ID (QR)</label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control fw-bold" id="regStudentId" placeholder="Scan or type ID" required>
+                                                <button class="btn btn-dark" type="button" onclick="openScanner('regStudentId', null)"><i class="bi bi-qr-code-scan"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Full Name</label>
+                                            <input type="text" class="form-control" id="regStudentName" placeholder="E.g. Kamal Perera" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Phone Number</label>
+                                            <input type="tel" class="form-control" id="regPhone" placeholder="07XXXXXXXX" required>
+                                        </div>
+                                        <button type="submit" id="btnRegister" class="btn btn-info w-100 fw-bold text-white">Register Student</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="card">
+                                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                                    <span>Registered Students</span>
+                                    <span class="badge bg-info text-dark">Total: <span id="totalStudentsDisplay">0</span></span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-5"><select class="form-select institute-filter" id="filterRegInstitute"></select></div>
+                                        <div class="col-md-4">
+                                            <select class="form-select" id="filterRegGrade">
+                                                <option value="All">All Grades</option>
+                                                <option value="Grade 6">Grade 6</option><option value="Grade 7">Grade 7</option>
+                                                <option value="Grade 8">Grade 8</option><option value="Grade 9">Grade 9</option>
+                                                <option value="Grade 10">Grade 10</option><option value="Grade 11">Grade 11</option>
+                                                <option value="Grade 12">Grade 12</option><option value="Grade 13">Grade 13</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3"><button class="btn btn-primary w-100 fw-bold" onclick="renderStudents()">Filter</button></div>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover table-bordered text-center align-middle mb-0">
+                                            <thead class="table-light sticky-top">
+                                                <tr><th>#</th><th>Institute</th><th>Grade</th><th>ID</th><th>Name</th><th>Phone</th><th>Action</th></tr>
+                                            </thead>
+                                            <tbody id="studentTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. PAYMENT TAB -->
+                <div class="tab-pane fade" id="payment">
+                    <div class="row g-3">
+                        <div class="col-lg-4">
+                            <div class="card">
+                                <div class="card-header bg-primary text-white text-center">Add New Payment</div>
+                                <div class="card-body">
+                                    <form id="paymentForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Institute / Group</label>
+                                            <select class="form-select institute-dropdown" id="institute" required></select>
+                                        </div>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Teacher</label>
+                                                <input type="text" class="form-control bg-light fw-bold" id="teacherName" value="Kelum Konara" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Subject</label>
+                                                <input type="text" class="form-control bg-light fw-bold" id="subjectName" value="ICT" required>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student ID</label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control fw-bold" id="studentId" placeholder="Scan or type ID" required>
+                                                <button class="btn btn-dark" type="button" onclick="openScanner('studentId', 'studentName')"><i class="bi bi-qr-code-scan"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student Name</label>
+                                            <input type="text" class="form-control bg-light" id="studentName" readonly placeholder="Auto-filled">
+                                        </div>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Month</label>
+                                                <input type="month" class="form-control" id="paymentMonth" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Amount (Rs)</label>
+                                                <input type="number" class="form-control" id="amount" placeholder="1500" required>
+                                            </div>
+                                        </div>
+                                        <div class="form-check bg-light p-2 rounded border border-success mb-3">
+                                            <input class="form-check-input ms-1" type="checkbox" id="isFreeCard">
+                                            <label class="form-check-label text-success fw-bold ms-2" for="isFreeCard">Free Card</label>
+                                        </div>
+                                        <button type="submit" id="submitBtn" class="btn btn-primary w-100 fw-bold">Save & Print Receipt</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="card">
+                                <div class="card-header bg-dark text-white text-center">Monthly Payments Report</div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-5"><select class="form-select institute-filter" id="filterInstitute"></select></div>
+                                        <div class="col-md-4"><input type="month" class="form-control" id="filterMonth"></div>
+                                        <div class="col-md-3"><button class="btn btn-success w-100 fw-bold" onclick="renderPayments()">Load Report</button></div>
+                                    </div>
+                                    <div class="table-responsive mb-3">
+                                        <table class="table table-bordered table-hover text-center align-middle mb-0">
+                                            <thead class="table-light sticky-top">
+                                                <tr><th>#</th><th>Date</th><th>Institute</th><th>ID</th><th>Name</th><th>Amount</th></tr>
+                                            </thead>
+                                            <tbody id="reportTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="bg-light p-3 rounded border border-primary">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-6 mb-2 mb-md-0">
+                                                <label class="small text-muted fw-bold">Institute Commission:</label>
+                                                <select id="instituteFeePerc" class="form-select form-select-sm w-auto fw-bold" onchange="calculateNetPay()">
+                                                    <option value="0">0% (No Fee)</option>
+                                                    <option value="10">10%</option>
+                                                    <option value="15">15%</option>
+                                                    <option value="20">20%</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6 text-md-end">
+                                                <div class="small text-secondary">Total: Rs. <span id="totalAmountDisplay">0.00</span></div>
+                                                <div class="small text-danger">Fee (-): Rs. <span id="instituteFeeDisplay">0.00</span></div>
+                                                <h5 class="fw-bold text-primary mb-0">Net Pay: Rs. <span id="netPayDisplay">0.00</span></h5>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. ATTENDANCE TAB -->
+                <div class="tab-pane fade" id="attendance">
+                    <div class="row g-3">
+                        <div class="col-lg-4">
+                            <div class="card">
+                                <div class="card-header bg-success text-white text-center">Mark Attendance</div>
+                                <div class="card-body">
+                                    <form id="attendanceForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Institute / Group</label>
+                                            <select class="form-select institute-dropdown" id="attInstitute" required></select>
+                                        </div>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Subject</label>
+                                                <input type="text" class="form-control bg-light fw-bold" id="attSubject" value="ICT" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Date</label>
+                                                <input type="date" class="form-control" id="attDate" required>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student ID (QR)</label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control fw-bold" id="attStudentId" placeholder="Scan or type ID" required>
+                                                <button class="btn btn-dark" type="button" onclick="openScanner('attStudentId', 'attStudentName')"><i class="bi bi-qr-code-scan"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Student Name</label>
+                                            <input type="text" class="form-control bg-light" id="attStudentName" readonly placeholder="Auto-filled">
+                                        </div>
+                                        <button type="submit" id="btnAttendance" class="btn btn-success w-100 fw-bold">Mark Attendance</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="card">
+                                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                                    <span>Attendance Report</span>
+                                    <span class="badge bg-success">Count: <span id="totalAttendanceDisplay">0</span></span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-5"><select class="form-select institute-filter" id="filterAttInstitute"></select></div>
+                                        <div class="col-md-4"><input type="date" class="form-control" id="filterAttDate"></div>
+                                        <div class="col-md-3"><button class="btn btn-secondary w-100 fw-bold" onclick="renderAttendance()">Load Data</button></div>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover text-center align-middle mb-0">
+                                            <thead class="table-light sticky-top"><tr><th>#</th><th>Institute</th><th>ID</th><th>Name</th><th>Time</th></tr></thead>
+                                            <tbody id="attendanceTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. MARKS / ASSESSMENTS TAB -->
+                <div class="tab-pane fade" id="marks">
+                    <div class="row g-3">
+                        <div class="col-lg-4">
+                            <div class="card">
+                                <div class="card-header bg-warning text-dark text-center">Add Exam / Assessment Marks</div>
+                                <div class="card-body">
+                                    <form id="marksForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Institute / Group</label>
+                                            <select class="form-select institute-dropdown" id="markInstitute" required></select>
+                                        </div>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Subject</label>
+                                                <input type="text" class="form-control bg-light fw-bold" id="markSubject" value="ICT" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label fw-semibold">Date</label>
+                                                <input type="date" class="form-control" id="markDate" required>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Exam / Test Name</label>
+                                            <input type="text" class="form-control" id="markExamName" placeholder="E.g. Unit Test 01" required>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student ID (QR)</label>
+                                            <div class="input-group">
+                                                <input type="text" class="form-control fw-bold" id="markStudentId" placeholder="Scan or type ID" required>
+                                                <button class="btn btn-dark" type="button" onclick="openScanner('markStudentId', 'markStudentName')"><i class="bi bi-qr-code-scan"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Student Name</label>
+                                            <input type="text" class="form-control bg-light" id="markStudentName" readonly placeholder="Auto-filled">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Marks (0 - 100)</label>
+                                            <input type="number" class="form-control fw-bold text-primary" id="markScore" min="0" max="100" required placeholder="E.g. 85">
+                                        </div>
+                                        <button type="submit" id="btnMarks" class="btn btn-warning w-100 fw-bold">Save Marks</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="card">
+                                <div class="card-header bg-dark text-white text-center">Assessment Marks Sheet</div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-5"><select class="form-select institute-filter" id="filterMarkInstitute"></select></div>
+                                        <div class="col-md-4"><input type="text" class="form-control" id="filterMarkExam" placeholder="Filter by Exam Name..."></div>
+                                        <div class="col-md-3"><button class="btn btn-warning w-100 fw-bold" onclick="renderMarks()">Load Marks</button></div>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover text-center align-middle mb-0">
+                                            <thead class="table-light sticky-top"><tr><th>#</th><th>Date</th><th>Exam</th><th>ID</th><th>Name</th><th>Marks</th><th>Grade</th></tr></thead>
+                                            <tbody id="marksTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. STUDENT REPORTS TAB -->
+                <div class="tab-pane fade" id="reports">
+                    <div class="card mb-3">
+                        <div class="card-body text-center">
+                            <h5 class="fw-bold mb-3" style="color:#6d28d9;">Individual Student Full Report</h5>
+                            <div class="input-group mx-auto" style="max-width: 480px;">
+                                <input type="text" id="searchStudentId" class="form-control text-center fw-bold" placeholder="Enter or Scan Student ID">
+                                <button class="btn btn-dark" type="button" onclick="openScanner('searchStudentId', null)"><i class="bi bi-qr-code-scan"></i></button>
+                                <button class="btn text-white fw-bold" style="background:#6d28d9;" onclick="renderStudentReport()">Search</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header bg-dark text-white text-center">
+                            Student: <span id="reportStudentName" class="text-warning">Search a student to view...</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <h6 class="fw-bold text-primary"><i class="bi bi-cash"></i> Payments</h6>
+                                    <div class="table-responsive border rounded">
+                                        <table class="table table-sm table-striped text-center mb-0">
+                                            <thead class="table-primary"><tr><th>Month</th><th>Date</th><th>Amount</th></tr></thead>
+                                            <tbody id="studentPayTable"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <h6 class="fw-bold text-success"><i class="bi bi-check2-circle"></i> Attendance</h6>
+                                    <div class="table-responsive border rounded">
+                                        <table class="table table-sm table-striped text-center mb-0">
+                                            <thead class="table-success"><tr><th>Date</th><th>Time</th></tr></thead>
+                                            <tbody id="studentAttTable"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <h6 class="fw-bold text-warning text-dark"><i class="bi bi-award"></i> Exam Marks</h6>
+                                    <div class="table-responsive border rounded">
+                                        <table class="table table-sm table-striped text-center mb-0">
+                                            <thead class="table-warning"><tr><th>Exam</th><th>Marks</th><th>Grade</th></tr></thead>
+                                            <tbody id="studentMarkTable"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. SETTINGS & INSTITUTES TAB -->
+                <div class="tab-pane fade" id="settings">
+                    <div class="row g-3 justify-content-center">
+                        <!-- Google Script URL & Login Config -->
+                        <div class="col-lg-5">
+                            <div class="card mb-3">
+                                <div class="card-header bg-dark text-white"><i class="bi bi-cloud-check"></i> Google Sheets Connection</div>
+                                <div class="card-body">
+                                    <label class="form-label fw-semibold">Google Apps Script Web App URL</label>
+                                    <textarea id="scriptUrlInput" class="form-control mb-2" rows="3" placeholder="https://script.google.com/macros/s/.../exec"></textarea>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-primary w-100 fw-bold" onclick="saveScriptUrl()">Save URL & Sync Data</button>
+                                        <button class="btn btn-outline-secondary fw-bold" type="button" onclick="resetScriptUrl()">Default</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card mb-3">
+                                <div class="card-header bg-danger text-white"><i class="bi bi-shield-lock"></i> Change Login Credentials</div>
+                                <div class="card-body">
+                                    <form id="changeCredsForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">New Username</label>
+                                            <input type="text" class="form-control" id="newCredUser" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">New Password</label>
+                                            <input type="password" class="form-control" id="newCredPass" required>
+                                        </div>
+                                        <button type="submit" class="btn btn-danger w-100 fw-bold">Update Login Details</button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-header bg-secondary text-white"><i class="bi bi-building-add"></i> Add Institute / Group Class</div>
+                                <div class="card-body">
+                                    <form id="instituteForm">
+                                        <div class="mb-2">
+                                            <label class="form-label fw-semibold">Name</label>
+                                            <input type="text" class="form-control" id="newInstName" placeholder="E.g. ABC Academy - Grade 11" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Type</label>
+                                            <select class="form-select" id="newInstType">
+                                                <option value="Institute">Educational Institute</option>
+                                                <option value="Group Class">Group Class</option>
+                                            </select>
+                                        </div>
+                                        <button type="submit" id="btnAddInst" class="btn btn-dark w-100 fw-bold">Add Institute / Group</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Institutes List -->
+                        <div class="col-lg-7">
+                            <div class="card">
+                                <div class="card-header bg-dark text-white">Saved Institutes & Group Classes</div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover text-center align-middle mb-0">
+                                            <thead class="table-light"><tr><th>#</th><th>Name</th><th>Type</th><th>Action</th></tr></thead>
+                                            <tbody id="instituteTableBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- QR Scanner Modal -->
+    <div class="modal fade" id="qrModal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header bg-dark text-white">
+            <h6 class="modal-title fw-bold"><i class="bi bi-qr-code-scan"></i> QR Code Scanner</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopScanner()"></button>
+          </div>
+          <div class="modal-body text-center bg-light">
+            <div id="qr-reader"></div>
+            <p class="text-muted mt-2 small mb-0">QR කේතය රාමුව තුළට යොමු කරන්න.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Printable Receipt -->
+    <div id="print-receipt">
+        <div class="receipt-container text-center">
+            <h5 class="mb-0 fw-bold" id="r-institute-name"></h5>
+            <p class="mb-1 fw-bold">PAYMENT RECEIPT</p>
+            <hr style="border-top: 1px dashed black;">
+            <div class="text-start ms-2">
+                <p class="mb-1"><strong>Date    :</strong> <span id="r-date"></span></p>
+                <p class="mb-1"><strong>ID      :</strong> <span id="r-studentid"></span></p>
+                <p class="mb-1"><strong>Name    :</strong> <span id="r-name"></span></p>
+                <p class="mb-1"><strong>Teacher :</strong> <span id="r-teacher"></span></p>
+                <p class="mb-1"><strong>Subject :</strong> <span id="r-subject"></span></p>
+                <p class="mb-1"><strong>Month   :</strong> <span id="r-month"></span></p>
+                <p class="mb-1 fs-5 fw-bold mt-2">Amount : <span id="r-amount"></span></p>
+            </div>
+            <hr style="border-top: 1px dashed black;">
+            <p class="mt-2 fw-bold">Thank You!</p>
+            <p style="font-size: 10px;">SmartSoft Class Management System</p>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center mt-auto">
+        &copy; 2027 | Kelum Konara | Smart<span class="smart-soft">Soft</span>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ==========================================
+        // LOGIN / AUTHENTICATION
+        // ==========================================
+        const DEFAULT_USER = "admin";
+        const DEFAULT_PASS = "1234";
+
+        function getCreds() {
+            return {
+                user: localStorage.getItem('app_user') || DEFAULT_USER,
+                pass: localStorage.getItem('app_pass') || DEFAULT_PASS
+            };
+        }
+
+        function togglePass() {
+            const p = document.getElementById('loginPassword');
+            const icon = document.getElementById('togglePassIcon');
+            if (p.type === 'password') {
+                p.type = 'text';
+                icon.className = 'bi bi-eye-slash';
+            } else {
+                p.type = 'password';
+                icon.className = 'bi bi-eye';
+            }
+        }
+
+        function showAppAfterLogin() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('homePage').style.display = 'block';
+            document.getElementById('syncBadge').style.display = 'inline-block';
+            document.getElementById('navLogoutBtn').style.display = 'inline-block';
+            document.getElementById('newCredUser').value = getCreds().user;
+            if (SCRIPT_URL) syncAllData();
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value;
+            const creds = getCreds();
+
+            if (u === creds.user && p === creds.pass) {
+                sessionStorage.setItem('isLoggedIn', 'true');
+                document.getElementById('loginError').style.display = 'none';
+                document.getElementById('loginForm').reset();
+                showAppAfterLogin();
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+            }
+        });
+
+        function logout() {
+            sessionStorage.removeItem('isLoggedIn');
+            document.getElementById('mainSystem').style.display = 'none';
+            document.getElementById('homePage').style.display = 'none';
+            document.getElementById('navHomeBtn').style.display = 'none';
+            document.getElementById('navLogoutBtn').style.display = 'none';
+            document.getElementById('syncBadge').style.display = 'none';
+            document.getElementById('loginPage').style.display = 'flex';
+        }
+
+        document.getElementById('changeCredsForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('newCredUser').value.trim();
+            const p = document.getElementById('newCredPass').value;
+            if (!u || !p) return;
+            localStorage.setItem('app_user', u);
+            localStorage.setItem('app_pass', p);
+            document.getElementById('newCredPass').value = '';
+            alert("✅ Login Username සහ Password සාර්ථකව වෙනස් කරන ලදී!");
+        });
+
+        // ==========================================
+        // CONFIGURATION & STATE
+        // ==========================================
+        const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxmGluDmS7Yve5Mlg8gYe-s7k7ixjUGPlP_30C_9-6gyl59DOlMm3mQEEiZjIthrXel/exec";
+        const savedUrl = localStorage.getItem('gs_script_url');
+        let SCRIPT_URL = (savedUrl && savedUrl.startsWith('https://script.google.com/')) ? savedUrl : DEFAULT_SCRIPT_URL;
+        
+        let DB = {
+            institutes: [],
+            students: [],
+            payments: [],
+            attendance: [],
+            marks: []
+        };
+        let currentTotalPayment = 0;
+
+        // Default Dates
+        const todayStr = new Date().toISOString().split('T')[0];
+        const thisMonthStr = todayStr.substring(0, 7);
+        document.getElementById('attDate').value = todayStr;
+        document.getElementById('filterAttDate').value = todayStr;
+        document.getElementById('markDate').value = todayStr;
+        document.getElementById('paymentMonth').value = thisMonthStr;
+        document.getElementById('filterMonth').value = thisMonthStr;
+        document.getElementById('scriptUrlInput').value = SCRIPT_URL;
+
+        // Auto-resume active session
+        if (sessionStorage.getItem('isLoggedIn') === 'true') {
+            showAppAfterLogin();
+        }
+
+        // ==========================================
+        // NAVIGATION
+        // ==========================================
+        function openSystem(tabName) {
+            document.getElementById('homePage').style.display = 'none';
+            document.getElementById('mainSystem').style.display = 'block';
+            document.getElementById('navHomeBtn').style.display = 'inline-block';
+            const triggerEl = document.querySelector('#' + tabName + '-tab');
+            if(triggerEl) new bootstrap.Tab(triggerEl).show();
+        }
+
+        function goHome() {
+            if (sessionStorage.getItem('isLoggedIn') !== 'true') return;
+            document.getElementById('mainSystem').style.display = 'none';
+            document.getElementById('navHomeBtn').style.display = 'none';
+            document.getElementById('homePage').style.display = 'block';
+        }
+
+        document.getElementById('isFreeCard').addEventListener('change', function() {
+            const amt = document.getElementById('amount');
+            amt.value = this.checked ? 0 : '';
+            amt.disabled = this.checked;
+        });
+
+        // ==========================================
+        // GOOGLE SHEETS API HELPERS
+        // ==========================================
+        function saveScriptUrl() {
+            const url = document.getElementById('scriptUrlInput').value.trim();
+            if (!url.startsWith('https://script.google.com/')) {
+                alert("කරුණාකර නිවැරදි Google Apps Script Web App URL එකක් ඇතුළත් කරන්න.");
+                return;
+            }
+            SCRIPT_URL = url;
+            localStorage.setItem('gs_script_url', url);
+            syncAllData();
+        }
+
+        function resetScriptUrl() {
+            SCRIPT_URL = DEFAULT_SCRIPT_URL;
+            localStorage.setItem('gs_script_url', DEFAULT_SCRIPT_URL);
+            document.getElementById('scriptUrlInput').value = DEFAULT_SCRIPT_URL;
+            syncAllData();
+        }
+
+        async function apiPost(action, data = {}) {
+            if (!SCRIPT_URL) {
+                alert("කරුණාකර Settings වෙත ගොස් Google Apps Script URL එක සකසන්න.");
+                openSystem('settings');
+                return null;
+            }
+            setSyncStatus('loading');
+            try {
+                const res = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action, data })
+                });
+                const json = await res.json();
+                setSyncStatus('ok');
+                return json;
+            } catch (err) {
+                setSyncStatus('error');
+                alert("Google Sheet හා සම්බන්ධ වීමේ දෝෂයක්! කරුණාකර අන්තර්ජාල සබඳතාව පරීක්ෂා කරන්න.");
+                return null;
+            }
+        }
+
+        async function syncAllData() {
+            if (!SCRIPT_URL) return;
+            setSyncStatus('loading');
+            try {
+                const res = await fetch(`${SCRIPT_URL}?action=getAllData`);
+                const json = await res.json();
+                if (json.status === 'success') {
+                    DB.institutes = json.institutes || [];
+                    DB.students = json.students || [];
+                    DB.payments = json.payments || [];
+                    DB.attendance = json.attendance || [];
+                    DB.marks = json.marks || [];
+                    
+                    populateInstituteDropdowns();
+                    renderInstitutes();
+                    renderStudents();
+                    renderPayments();
+                    renderAttendance();
+                    renderMarks();
+                    setSyncStatus('ok');
+                } else {
+                    setSyncStatus('error');
+                }
+            } catch (e) {
+                setSyncStatus('error');
+            }
+        }
+
+        function setSyncStatus(state) {
+            const badge = document.getElementById('syncBadge');
+            if (state === 'loading') {
+                badge.className = 'badge bg-warning text-dark';
+                badge.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Syncing...';
+            } else if (state === 'ok') {
+                badge.className = 'badge bg-success';
+                badge.innerHTML = '<i class="bi bi-check-circle"></i> Synced';
+            } else {
+                badge.className = 'badge bg-danger';
+                badge.innerHTML = '<i class="bi bi-exclamation-circle"></i> Error';
+            }
+        }
+
+        // ==========================================
+        // INSTITUTES MANAGEMENT
+        // ==========================================
+        function populateInstituteDropdowns() {
+            const formSelects = document.querySelectorAll('.institute-dropdown');
+            const filterSelects = document.querySelectorAll('.institute-filter');
+            
+            let formOpts = `<option value="" disabled selected>Select Institute / Group...</option>`;
+            let filterOpts = `<option value="All">All Institutes / Groups</option>`;
+
+            DB.institutes.forEach(inst => {
+                formOpts += `<option value="${inst.name}">${inst.name}</option>`;
+                filterOpts += `<option value="${inst.name}">${inst.name}</option>`;
+            });
+
+            formSelects.forEach(sel => sel.innerHTML = formOpts);
+            filterSelects.forEach(sel => sel.innerHTML = filterOpts);
+        }
+
+        document.getElementById('instituteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnAddInst');
+            btn.disabled = true;
+            const name = document.getElementById('newInstName').value.trim();
+            const type = document.getElementById('newInstType').value;
+
+            const res = await apiPost('addInstitute', { name, type });
+            if (res && res.status === 'success') {
+                document.getElementById('instituteForm').reset();
+                await syncAllData();
+                alert("✅ ආයතනය / පන්තිය සාර්ථකව ඇතුළත් කරන ලදී!");
+            }
+            btn.disabled = false;
+        });
+
+        function renderInstitutes() {
+            const tbody = document.getElementById('instituteTableBody');
+            if (DB.institutes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-muted small">No institutes added yet. Add one on the left!</td></tr>';
+                return;
+            }
+            tbody.innerHTML = DB.institutes.map((i, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td class="fw-bold text-start">${i.name}</td>
+                    <td><span class="badge bg-secondary">${i.type}</span></td>
+                    <td><button class="btn btn-sm btn-outline-danger py-0" onclick="deleteInstitute('${i.id}', '${i.name}')">Delete</button></td>
+                </tr>
+            `).join('');
+        }
+
+        async function deleteInstitute(id, name) {
+            if (!confirm(`Delete "${name}"?`)) return;
+            const res = await apiPost('deleteInstitute', { id });
+            if (res && res.status === 'success') syncAllData();
+        }
+
+        // ==========================================
+        // AUTO-FILL STUDENT NAME
+        // ==========================================
+        function autoFillName(idField, nameField) {
+            const sid = document.getElementById(idField).value.trim().toUpperCase();
+            if (!sid || !nameField) return;
+            const found = DB.students.find(s => s.student_id.toUpperCase() === sid);
+            document.getElementById(nameField).value = found ? found.student_name : "Student Not Found!";
+        }
+        document.getElementById('studentId').addEventListener('blur', () => autoFillName('studentId', 'studentName'));
+        document.getElementById('attStudentId').addEventListener('blur', () => autoFillName('attStudentId', 'attStudentName'));
+        document.getElementById('markStudentId').addEventListener('blur', () => autoFillName('markStudentId', 'markStudentName'));
+
+        // ==========================================
+        // QR SCANNER
+        // ==========================================
+        let html5QrcodeScanner = null;
+        let targetIdField = "", targetNameField = "";
+
+        function openScanner(idField, nameField) {
+            targetIdField = idField;
+            targetNameField = nameField;
+            new bootstrap.Modal(document.getElementById('qrModal')).show();
+            html5QrcodeScanner = new Html5QrcodeScanner("qr-reader", { fps: 10, qrbox: { width: 240, height: 240 } }, false);
+            html5QrcodeScanner.render(onScanSuccess, () => {});
+        }
+
+        function onScanSuccess(decodedText) {
+            document.getElementById(targetIdField).value = decodedText.trim().toUpperCase();
+            stopScanner();
+            bootstrap.Modal.getInstance(document.getElementById('qrModal')).hide();
+            if (targetNameField) autoFillName(targetIdField, targetNameField);
+            else if (targetIdField === 'searchStudentId') renderStudentReport();
+        }
+
+        function stopScanner() {
+            if (html5QrcodeScanner) html5QrcodeScanner.clear().catch(() => {});
+        }
+        document.getElementById('qrModal').addEventListener('hidden.bs.modal', stopScanner);
+
+        // ==========================================
+        // REGISTRATION
+        // ==========================================
+        document.getElementById('registrationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnRegister');
+            btn.disabled = true; btn.innerText = "Saving...";
+
+            const data = {
+                institute: document.getElementById('regInstitute').value,
+                grade: document.getElementById('regGrade').value,
+                student_id: document.getElementById('regStudentId').value.trim().toUpperCase(),
+                student_name: document.getElementById('regStudentName').value.trim(),
+                phone: document.getElementById('regPhone').value.trim(),
+                reg_date: new Date().toLocaleDateString()
+            };
+
+            const res = await apiPost('addStudent', data);
+            if (res && res.status === 'success') {
+                alert(`✅ Student registered!\nID: ${data.student_id}`);
+                document.getElementById('registrationForm').reset();
+                await syncAllData();
+            } else if (res) {
+                alert("Error: " + res.message);
+            }
+            btn.disabled = false; btn.innerText = "Register Student";
+        });
+
+        function renderStudents() {
+            const inst = document.getElementById('filterRegInstitute').value || 'All';
+            const grd = document.getElementById('filterRegGrade').value || 'All';
+            const filtered = DB.students.filter(s => (inst === 'All' || s.institute === inst) && (grd === 'All' || s.grade === grd));
+            
+            document.getElementById('totalStudentsDisplay').innerText = filtered.length;
+            const tbody = document.getElementById('studentTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-muted small">No students found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map((s, idx) => `
+                <tr>
+                    <td>${idx+1}</td><td>${s.institute}</td><td>${s.grade}</td>
+                    <td class="fw-bold text-primary">${s.student_id}</td><td>${s.student_name}</td><td>${s.phone}</td>
+                    <td><button class="btn btn-sm btn-outline-danger py-0" onclick="deleteStudent('${s.student_id}', '${s.student_name}')">Delete</button></td>
+                </tr>
+            `).join('');
+        }
+
+        async function deleteStudent(id, name) {
+            if (!confirm(`Delete student "${name}" (${id})?`)) return;
+            const res = await apiPost('deleteStudent', { student_id: id });
+            if (res && res.status === 'success') syncAllData();
+        }
+
+        // ==========================================
+        // PAYMENTS
+        // ==========================================
+        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+
+            const isFree = document.getElementById('isFreeCard').checked;
+            const amt = isFree ? 0 : parseFloat(document.getElementById('amount').value || 0);
+            const now = new Date();
+            const data = {
+                institute: document.getElementById('institute').value,
+                teacher: document.getElementById('teacherName').value.trim(),
+                subject: document.getElementById('subjectName').value.trim(),
+                student_id: document.getElementById('studentId').value.trim().toUpperCase(),
+                student_name: document.getElementById('studentName').value.trim(),
+                month: document.getElementById('paymentMonth').value,
+                amount: amt,
+                is_free: isFree,
+                date: now.toLocaleDateString(),
+                time: now.toLocaleTimeString()
+            };
+
+            const res = await apiPost('addPayment', data);
+            if (res && res.status === 'success') {
+                document.getElementById('r-institute-name').innerText = data.institute;
+                document.getElementById('r-date').innerText = `${data.date} ${data.time}`;
+                document.getElementById('r-studentid').innerText = data.student_id;
+                document.getElementById('r-name').innerText = data.student_name;
+                document.getElementById('r-teacher').innerText = data.teacher;
+                document.getElementById('r-subject').innerText = data.subject;
+                document.getElementById('r-month').innerText = data.month;
+                document.getElementById('r-amount').innerText = isFree ? "FREE CARD" : `Rs. ${amt.toFixed(2)}`;
+                window.print();
+
+                const stu = DB.students.find(s => s.student_id === data.student_id);
+                if (stu && stu.phone && confirm("Payment saved! Send WhatsApp receipt?")) {
+                    const waPhone = stu.phone.startsWith('0') ? '94' + stu.phone.substring(1) : stu.phone;
+                    const msg = `*Payment Receipt*\n\nStudent: ${data.student_name} (${data.student_id})\nSubject: ${data.subject}\nMonth: ${data.month}\nAmount: ${isFree ? 'FREE CARD' : 'Rs. ' + amt}\n\nThank You! - SmartSoft`;
+                    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+                }
+                document.getElementById('paymentForm').reset();
+                document.getElementById('paymentMonth').value = thisMonthStr;
+                document.getElementById('amount').disabled = false;
+                await syncAllData();
+            } else if (res) {
+                alert("Error: " + res.message);
+            }
+            btn.disabled = false;
+        });
+
+        function renderPayments() {
+            const inst = document.getElementById('filterInstitute').value || 'All';
+            const month = document.getElementById('filterMonth').value;
+            const filtered = DB.payments.filter(p => (inst === 'All' || p.institute === inst) && (!month || p.month === month));
+            
+            let total = 0;
+            const tbody = document.getElementById('reportTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-muted small">No payments found.</td></tr>';
+            } else {
+                tbody.innerHTML = filtered.map((p, idx) => {
+                    const val = p.is_free === 'Yes' ? 0 : parseFloat(p.amount || 0);
+                    total += val;
+                    return `<tr>
+                        <td>${idx+1}</td><td>${p.date}</td><td>${p.institute}</td>
+                        <td class="fw-bold">${p.student_id}</td><td>${p.student_name}</td>
+                        <td class="fw-bold">${p.is_free === 'Yes' ? '<span class="badge bg-success">Free</span>' : 'Rs. ' + val.toFixed(2)}</td>
+                    </tr>`;
+                }).join('');
+            }
+            currentTotalPayment = total;
+            document.getElementById('totalAmountDisplay').innerText = total.toLocaleString('en-US', {minimumFractionDigits: 2});
+            calculateNetPay();
+        }
+
+        function calculateNetPay() {
+            const perc = parseFloat(document.getElementById('instituteFeePerc').value || 0);
+            const fee = currentTotalPayment * (perc / 100);
+            document.getElementById('instituteFeeDisplay').innerText = fee.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('netPayDisplay').innerText = (currentTotalPayment - fee).toLocaleString('en-US', {minimumFractionDigits: 2});
+        }
+
+        // ==========================================
+        // ATTENDANCE
+        // ==========================================
+        document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnAttendance');
+            btn.disabled = true;
+
+            const data = {
+                institute: document.getElementById('attInstitute').value,
+                subject: document.getElementById('attSubject').value.trim(),
+                date: document.getElementById('attDate').value,
+                time: new Date().toLocaleTimeString(),
+                student_id: document.getElementById('attStudentId').value.trim().toUpperCase(),
+                student_name: document.getElementById('attStudentName').value.trim()
+            };
+
+            const res = await apiPost('addAttendance', data);
+            if (res && res.status === 'success') {
+                alert(`✅ Attendance Marked: ${data.student_name}`);
+                document.getElementById('attStudentId').value = '';
+                document.getElementById('attStudentName').value = '';
+                document.getElementById('attStudentId').focus();
+                await syncAllData();
+            }
+            btn.disabled = false;
+        });
+
+        function renderAttendance() {
+            const inst = document.getElementById('filterAttInstitute').value || 'All';
+            const date = document.getElementById('filterAttDate').value;
+            const filtered = DB.attendance.filter(a => (inst === 'All' || a.institute === inst) && (!date || a.date === date));
+            
+            document.getElementById('totalAttendanceDisplay').innerText = filtered.length;
+            const tbody = document.getElementById('attendanceTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted small">No attendance records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map((a, idx) => `
+                <tr><td>${idx+1}</td><td>${a.institute}</td><td class="fw-bold">${a.student_id}</td><td>${a.student_name}</td><td>${a.time}</td></tr>
+            `).join('');
+        }
+
+        // ==========================================
+        // MARKS / ASSESSMENTS
+        // ==========================================
+        function getGrade(score) {
+            if (score >= 75) return 'A';
+            if (score >= 65) return 'B';
+            if (score >= 55) return 'C';
+            if (score >= 35) return 'S';
+            return 'W';
+        }
+
+        document.getElementById('marksForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnMarks');
+            btn.disabled = true;
+
+            const score = parseFloat(document.getElementById('markScore').value);
+            const data = {
+                institute: document.getElementById('markInstitute').value,
+                subject: document.getElementById('markSubject').value.trim(),
+                date: document.getElementById('markDate').value,
+                exam_name: document.getElementById('markExamName').value.trim(),
+                student_id: document.getElementById('markStudentId').value.trim().toUpperCase(),
+                student_name: document.getElementById('markStudentName').value.trim(),
+                marks: score,
+                grade: getGrade(score)
+            };
+
+            const res = await apiPost('addMark', data);
+            if (res && res.status === 'success') {
+                alert(`✅ Marks Saved: ${data.student_name} - ${score} (${data.grade})`);
+                document.getElementById('markStudentId').value = '';
+                document.getElementById('markStudentName').value = '';
+                document.getElementById('markScore').value = '';
+                document.getElementById('markStudentId').focus();
+                await syncAllData();
+            }
+            btn.disabled = false;
+        });
+
+        function renderMarks() {
+            const inst = document.getElementById('filterMarkInstitute').value || 'All';
+            const exam = (document.getElementById('filterMarkExam').value || '').trim().toLowerCase();
+            const filtered = DB.marks.filter(m => 
+                (inst === 'All' || m.institute === inst) && 
+                (!exam || m.exam_name.toLowerCase().includes(exam))
+            );
+            
+            const tbody = document.getElementById('marksTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-muted small">No marks records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map((m, idx) => `
+                <tr>
+                    <td>${idx+1}</td><td>${m.date}</td><td>${m.exam_name}</td>
+                    <td class="fw-bold">${m.student_id}</td><td>${m.student_name}</td>
+                    <td class="fw-bold text-primary">${m.marks}</td>
+                    <td><span class="badge ${m.grade === 'A' ? 'bg-success' : m.grade === 'W' ? 'bg-danger' : 'bg-primary'}">${m.grade}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // ==========================================
+        // STUDENT FULL REPORT
+        // ==========================================
+        function renderStudentReport() {
+            const sid = document.getElementById('searchStudentId').value.trim().toUpperCase();
+            if (!sid) { alert("Please enter Student ID!"); return; }
+
+            const stu = DB.students.find(s => s.student_id.toUpperCase() === sid);
+            document.getElementById('reportStudentName').innerText = stu ? `${stu.student_name} (${sid}) - ${stu.institute}` : `Unknown (${sid})`;
+
+            const pays = DB.payments.filter(p => p.student_id.toUpperCase() === sid);
+            document.getElementById('studentPayTable').innerHTML = pays.length ? pays.map(p => `
+                <tr><td class="fw-bold">${p.month}</td><td>${p.date}</td><td>${p.is_free === 'Yes' ? 'Free' : 'Rs.'+p.amount}</td></tr>
+            `).join('') : '<tr><td colspan="3" class="text-muted small">No records</td></tr>';
+
+            const atts = DB.attendance.filter(a => a.student_id.toUpperCase() === sid);
+            document.getElementById('studentAttTable').innerHTML = atts.length ? atts.map(a => `
+                <tr><td class="fw-bold">${a.date}</td><td>${a.time}</td></tr>
+            `).join('') : '<tr><td colspan="2" class="text-muted small">No records</td></tr>';
+
+            const mrks = DB.marks.filter(m => m.student_id.toUpperCase() === sid);
+            document.getElementById('studentMarkTable').innerHTML = mrks.length ? mrks.map(m => `
+                <tr><td>${m.exam_name}</td><td class="fw-bold">${m.marks}</td><td><span class="badge bg-secondary">${m.grade}</span></td></tr>
+            `).join('') : '<tr><td colspan="3" class="text-muted small">No records</td></tr>';
+        }
+    </script>
+</body>
+</html>
