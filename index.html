@@ -3,8 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e293b">
     <title>SmartSoft Class Management System</title>
     
+    <!-- PWA App Icon & Apple Touch Icon (Inline SVG) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e293b'/%3E%3Ccircle cx='256' cy='256' r='190' fill='%230ea5e9' opacity='0.15'/%3E%3Cpath d='M256 120L64 208l192 88 192-88L256 120z' fill='%230ea5e9'/%3E%3Cpath d='M128 258v92c0 38 57 70 128 70s128-32 128-70v-92l-128 58-128-58z' fill='%23ffffff'/%3E%3Cpath d='M420 226v120' stroke='%2322c55e' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='420' cy='358' r='18' fill='%2322c55e'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e293b'/%3E%3Cpath d='M256 120L64 208l192 88 192-88L256 120z' fill='%230ea5e9'/%3E%3Cpath d='M128 258v92c0 38 57 70 128 70s128-32 128-70v-92l-128 58-128-58z' fill='%23ffffff'/%3E%3Cpath d='M420 226v120' stroke='%2322c55e' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='420' cy='358' r='18' fill='%2322c55e'/%3E%3C/svg%3E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SmartSoft Class">
+
     <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
@@ -145,6 +153,9 @@
                 <i class="bi bi-mortarboard-fill text-info"></i> Class Management <span class="badge bg-success fs-6 fw-normal">Pro</span>
             </span>
             <div class="d-flex align-items-center gap-2">
+                <button id="installBtn" class="btn btn-info btn-sm rounded-pill px-3 fw-bold text-dark" style="display:none;" onclick="installPWA()">
+                    <i class="bi bi-download"></i> Install App
+                </button>
                 <span id="syncBadge" class="badge bg-warning text-dark" style="display:none;" onclick="syncAllData()" title="Click to Refresh">
                     <i class="bi bi-arrow-repeat"></i> Sync
                 </span>
@@ -733,6 +744,83 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // ==========================================
+        // PWA DYNAMIC MANIFEST & ICON
+        // ==========================================
+        const pwaIconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e293b'/%3E%3Ccircle cx='256' cy='256' r='190' fill='%230ea5e9' opacity='0.15'/%3E%3Cpath d='M256 120L64 208l192 88 192-88L256 120z' fill='%230ea5e9'/%3E%3Cpath d='M128 258v92c0 38 57 70 128 70s128-32 128-70v-92l-128 58-128-58z' fill='%23ffffff'/%3E%3Cpath d='M420 226v120' stroke='%2322c55e' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='420' cy='358' r='18' fill='%2322c55e'/%3E%3C/svg%3E";
+        const manifestData = {
+            name: "SmartSoft Class Management System",
+            short_name: "SmartSoft Class",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#f0f4f8",
+            theme_color: "#1e293b",
+            icons: [
+                { src: pwaIconSvg, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                { src: pwaIconSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installBtn').style.display = 'inline-block';
+        });
+        async function installPWA() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            document.getElementById('installBtn').style.display = 'none';
+        }
+
+        // ==========================================
+        // DATE & MONTH NORMALIZERS (Fixes Google Sheets Format Issue)
+        // ==========================================
+        function normalizeDate(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+                const d = new Date(s);
+                if (!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return s.substring(0, 10);
+            }
+            const parsed = new Date(s);
+            if (!isNaN(parsed)) {
+                return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+            }
+            return s;
+        }
+
+        function normalizeMonth(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}$/.test(s)) return s;
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) return normalizeDate(s).substring(0, 7);
+            const parsed = new Date(s);
+            if (!isNaN(parsed)) {
+                return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+            }
+            return s;
+        }
+
+        function formatDisplayTime(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}T/.test(s) || s.includes('GMT')) {
+                const d = new Date(s);
+                if (!isNaN(d)) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+            return s;
+        }
+
+        // ==========================================
         // LOGIN / AUTHENTICATION
         // ==========================================
         const DEFAULT_USER = "admin";
@@ -820,7 +908,8 @@
         let currentTotalPayment = 0;
 
         // Default Dates
-        const todayStr = new Date().toISOString().split('T')[0];
+        const nowLocal = new Date();
+        const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
         const thisMonthStr = todayStr.substring(0, 7);
         document.getElementById('attDate').value = todayStr;
         document.getElementById('filterAttDate').value = todayStr;
@@ -829,7 +918,6 @@
         document.getElementById('filterMonth').value = thisMonthStr;
         document.getElementById('scriptUrlInput').value = SCRIPT_URL;
 
-        // Auto-resume active session
         if (sessionStorage.getItem('isLoggedIn') === 'true') {
             showAppAfterLogin();
         }
@@ -1006,7 +1094,7 @@
         function autoFillName(idField, nameField) {
             const sid = document.getElementById(idField).value.trim().toUpperCase();
             if (!sid || !nameField) return;
-            const found = DB.students.find(s => s.student_id.toUpperCase() === sid);
+            const found = DB.students.find(s => String(s.student_id).trim().toUpperCase() === sid);
             document.getElementById(nameField).value = found ? found.student_name : "Student Not Found!";
         }
         document.getElementById('studentId').addEventListener('blur', () => autoFillName('studentId', 'studentName'));
@@ -1054,7 +1142,7 @@
                 student_id: document.getElementById('regStudentId').value.trim().toUpperCase(),
                 student_name: document.getElementById('regStudentName').value.trim(),
                 phone: document.getElementById('regPhone').value.trim(),
-                reg_date: new Date().toLocaleDateString()
+                reg_date: todayStr
             };
 
             const res = await apiPost('addStudent', data);
@@ -1114,7 +1202,7 @@
                 month: document.getElementById('paymentMonth').value,
                 amount: amt,
                 is_free: isFree,
-                date: now.toLocaleDateString(),
+                date: todayStr,
                 time: now.toLocaleTimeString()
             };
 
@@ -1130,7 +1218,7 @@
                 document.getElementById('r-amount').innerText = isFree ? "FREE CARD" : `Rs. ${amt.toFixed(2)}`;
                 window.print();
 
-                const stu = DB.students.find(s => s.student_id === data.student_id);
+                const stu = DB.students.find(s => String(s.student_id).toUpperCase() === data.student_id);
                 if (stu && stu.phone && confirm("Payment saved! Send WhatsApp receipt?")) {
                     const waPhone = stu.phone.startsWith('0') ? '94' + stu.phone.substring(1) : stu.phone;
                     const msg = `*Payment Receipt*\n\nStudent: ${data.student_name} (${data.student_id})\nSubject: ${data.subject}\nMonth: ${data.month}\nAmount: ${isFree ? 'FREE CARD' : 'Rs. ' + amt}\n\nThank You! - SmartSoft`;
@@ -1149,7 +1237,10 @@
         function renderPayments() {
             const inst = document.getElementById('filterInstitute').value || 'All';
             const month = document.getElementById('filterMonth').value;
-            const filtered = DB.payments.filter(p => (inst === 'All' || p.institute === inst) && (!month || p.month === month));
+            const filtered = DB.payments.filter(p => 
+                (inst === 'All' || String(p.institute).trim() === inst) && 
+                (!month || normalizeMonth(p.month) === month)
+            );
             
             let total = 0;
             const tbody = document.getElementById('reportTableBody');
@@ -1157,12 +1248,13 @@
                 tbody.innerHTML = '<tr><td colspan="6" class="text-muted small">No payments found.</td></tr>';
             } else {
                 tbody.innerHTML = filtered.map((p, idx) => {
-                    const val = p.is_free === 'Yes' ? 0 : parseFloat(p.amount || 0);
+                    const isFree = String(p.is_free).toLowerCase() === 'yes' || String(p.is_free).toLowerCase() === 'true';
+                    const val = isFree ? 0 : parseFloat(p.amount || 0);
                     total += val;
                     return `<tr>
-                        <td>${idx+1}</td><td>${p.date}</td><td>${p.institute}</td>
+                        <td>${idx+1}</td><td>${normalizeDate(p.date)}</td><td>${p.institute}</td>
                         <td class="fw-bold">${p.student_id}</td><td>${p.student_name}</td>
-                        <td class="fw-bold">${p.is_free === 'Yes' ? '<span class="badge bg-success">Free</span>' : 'Rs. ' + val.toFixed(2)}</td>
+                        <td class="fw-bold">${isFree ? '<span class="badge bg-success">Free</span>' : 'Rs. ' + val.toFixed(2)}</td>
                     </tr>`;
                 }).join('');
             }
@@ -1209,7 +1301,10 @@
         function renderAttendance() {
             const inst = document.getElementById('filterAttInstitute').value || 'All';
             const date = document.getElementById('filterAttDate').value;
-            const filtered = DB.attendance.filter(a => (inst === 'All' || a.institute === inst) && (!date || a.date === date));
+            const filtered = DB.attendance.filter(a => 
+                (inst === 'All' || String(a.institute).trim() === inst) && 
+                (!date || normalizeDate(a.date) === date)
+            );
             
             document.getElementById('totalAttendanceDisplay').innerText = filtered.length;
             const tbody = document.getElementById('attendanceTableBody');
@@ -1218,7 +1313,7 @@
                 return;
             }
             tbody.innerHTML = filtered.map((a, idx) => `
-                <tr><td>${idx+1}</td><td>${a.institute}</td><td class="fw-bold">${a.student_id}</td><td>${a.student_name}</td><td>${a.time}</td></tr>
+                <tr><td>${idx+1}</td><td>${a.institute}</td><td class="fw-bold">${a.student_id}</td><td>${a.student_name}</td><td>${formatDisplayTime(a.time)}</td></tr>
             `).join('');
         }
 
@@ -1267,7 +1362,7 @@
             const exam = (document.getElementById('filterMarkExam').value || '').trim().toLowerCase();
             const filtered = DB.marks.filter(m => 
                 (inst === 'All' || m.institute === inst) && 
-                (!exam || m.exam_name.toLowerCase().includes(exam))
+                (!exam || String(m.exam_name).toLowerCase().includes(exam))
             );
             
             const tbody = document.getElementById('marksTableBody');
@@ -1277,7 +1372,7 @@
             }
             tbody.innerHTML = filtered.map((m, idx) => `
                 <tr>
-                    <td>${idx+1}</td><td>${m.date}</td><td>${m.exam_name}</td>
+                    <td>${idx+1}</td><td>${normalizeDate(m.date)}</td><td>${m.exam_name}</td>
                     <td class="fw-bold">${m.student_id}</td><td>${m.student_name}</td>
                     <td class="fw-bold text-primary">${m.marks}</td>
                     <td><span class="badge ${m.grade === 'A' ? 'bg-success' : m.grade === 'W' ? 'bg-danger' : 'bg-primary'}">${m.grade}</span></td>
@@ -1292,20 +1387,20 @@
             const sid = document.getElementById('searchStudentId').value.trim().toUpperCase();
             if (!sid) { alert("Please enter Student ID!"); return; }
 
-            const stu = DB.students.find(s => s.student_id.toUpperCase() === sid);
+            const stu = DB.students.find(s => String(s.student_id).toUpperCase() === sid);
             document.getElementById('reportStudentName').innerText = stu ? `${stu.student_name} (${sid}) - ${stu.institute}` : `Unknown (${sid})`;
 
-            const pays = DB.payments.filter(p => p.student_id.toUpperCase() === sid);
+            const pays = DB.payments.filter(p => String(p.student_id).toUpperCase() === sid);
             document.getElementById('studentPayTable').innerHTML = pays.length ? pays.map(p => `
-                <tr><td class="fw-bold">${p.month}</td><td>${p.date}</td><td>${p.is_free === 'Yes' ? 'Free' : 'Rs.'+p.amount}</td></tr>
+                <tr><td class="fw-bold">${normalizeMonth(p.month)}</td><td>${normalizeDate(p.date)}</td><td>${String(p.is_free).toLowerCase() === 'yes' ? 'Free' : 'Rs.'+p.amount}</td></tr>
             `).join('') : '<tr><td colspan="3" class="text-muted small">No records</td></tr>';
 
-            const atts = DB.attendance.filter(a => a.student_id.toUpperCase() === sid);
+            const atts = DB.attendance.filter(a => String(a.student_id).toUpperCase() === sid);
             document.getElementById('studentAttTable').innerHTML = atts.length ? atts.map(a => `
-                <tr><td class="fw-bold">${a.date}</td><td>${a.time}</td></tr>
+                <tr><td class="fw-bold">${normalizeDate(a.date)}</td><td>${formatDisplayTime(a.time)}</td></tr>
             `).join('') : '<tr><td colspan="2" class="text-muted small">No records</td></tr>';
 
-            const mrks = DB.marks.filter(m => m.student_id.toUpperCase() === sid);
+            const mrks = DB.marks.filter(m => String(m.student_id).toUpperCase() === sid);
             document.getElementById('studentMarkTable').innerHTML = mrks.length ? mrks.map(m => `
                 <tr><td>${m.exam_name}</td><td class="fw-bold">${m.marks}</td><td><span class="badge bg-secondary">${m.grade}</span></td></tr>
             `).join('') : '<tr><td colspan="3" class="text-muted small">No records</td></tr>';
